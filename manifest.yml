@@ -1,0 +1,330 @@
+# Decision Memory: a decision ledger with guardrails for Jira (required) and Confluence (optional).
+# See ../ARCHITECTURE.md and ../PROGRESS.md.
+modules:
+  jira:globalPage:
+    - key: dm-ledger
+      resource: ledger
+      render: native
+      resolver:
+        function: app-resolver
+      title: Decision Memory
+  jira:issueContext:
+    - key: dm-guardrail
+      resource: guardrail
+      render: native
+      resolver:
+        function: app-resolver
+      title: Decisions
+      label: Guardrail
+      dynamicProperties:
+        function: guardrail-status
+  jira:issueAction:
+    - key: dm-log-issue
+      resource: issue-action
+      render: native
+      resolver:
+        function: app-resolver
+      title: Log as decision
+  jira:adminPage:
+    - key: dm-admin
+      resource: admin
+      render: native
+      resolver:
+        function: app-resolver
+      title: Decision Memory audit log
+  trigger:
+    - key: dm-issue-changed
+      function: issue-changed
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+  rovo:agent:
+    - key: decision-memory
+      name: Decision Memory
+      description: Remembers what your team decided and warns you before you undo it. Ask about past decisions, check an issue for conflicts, or extract decisions from meeting notes.
+      prompt: resource:agent-prompts;agent.md
+      conversationStarters:
+        - Does this issue conflict with any team decisions?
+        - What did we decide about databases for payments?
+        - Extract the decisions from this page
+      actions:
+        - search-decisions
+        - get-decision
+        - check-conflicts
+        - get-page-content
+        - propose-decisions
+  rovo:mcp:
+    - key: decision-memory-mcp
+      name: Decision Memory
+      tools:
+        - mcp-search-decisions
+        - mcp-get-decision
+        - mcp-check-conflicts
+        - mcp-propose-decisions
+  action:
+    - key: search-decisions
+      name: Search decisions
+      function: action-search
+      actionVerb: GET
+      description: Search the team's recorded decisions (active and superseded) by keywords, tag or Jira project. Returns IDs, statements, owners, dates and source links.
+      inputs:
+        query:
+          title: Search words
+          type: string
+          required: true
+          description: Key words to search for, for example "database payments" or "D-007".
+        tag:
+          title: Tag
+          type: string
+          required: false
+          description: Only decisions with this tag, for example "payments".
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Only decisions of this Jira project, for example "PAY".
+    - key: get-decision
+      name: Get decision
+      function: action-get
+      actionVerb: GET
+      description: Get one decision by its ID (like D-007), with the chain of decisions it replaced or that replaced it.
+      inputs:
+        id:
+          title: Decision ID
+          type: string
+          required: true
+          description: The decision ID, like D-007.
+    - key: check-conflicts
+      name: Check for conflicts
+      function: action-check
+      actionVerb: GET
+      description: Find recorded active decisions that a Jira issue (the current one by default) or a written plan may contradict. Returns candidates with why they were flagged; you judge whether each is a real conflict.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: false
+          description: The issue to check, like PAY-42. Leave empty to use the issue the user is viewing.
+        text:
+          title: Plan text
+          type: string
+          required: false
+          description: A plan or proposal written in chat, when there is no Jira issue.
+    - key: get-page-content
+      name: Get page content
+      function: action-page
+      actionVerb: GET
+      description: Read the text of a Confluence page (the current page by default) and the items already marked as decisions on it.
+      inputs:
+        pageId:
+          title: Page ID
+          type: string
+          required: false
+          description: The Confluence page ID. Leave empty to use the page the user is viewing.
+    - key: propose-decisions
+      name: Propose decisions
+      function: action-propose
+      actionVerb: CREATE
+      description: Save decisions the user confirmed as pending proposals in the ledger. A person must approve them. Only call this after the user has confirmed which decisions to save and the Jira project.
+      inputs:
+        decisionsJson:
+          title: Decisions (JSON)
+          type: string
+          required: true
+          description: 'A JSON array of decisions, each with title, statement, rationale, tags (array of strings), excerpt (verbatim quote from the page) and projectKey.'
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: The Jira project for all decisions, if not given per decision.
+    # MCP tools: the same handlers, separate keys so the audit log records the channel "mcp".
+    # An MCP client has no "current page or issue", so inputs say what to look at.
+    - key: mcp-search-decisions
+      name: Search team decisions
+      function: mcp-search
+      actionVerb: GET
+      description: Search the team's recorded decisions (active and superseded) by keywords, tag or Jira project. Returns IDs like D-007, statements, owners, dates and source links.
+      inputs:
+        query:
+          title: Search words
+          type: string
+          required: true
+          description: Key words to search for, for example "database payments" or "D-007".
+        tag:
+          title: Tag
+          type: string
+          required: false
+          description: Only decisions with this tag, for example "payments".
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Only decisions of this Jira project, for example "PAY".
+    - key: mcp-get-decision
+      name: Get team decision
+      function: mcp-get
+      actionVerb: GET
+      description: Get one recorded team decision by its ID (like D-007) from Decision Memory, with the chain of decisions it replaced or that replaced it.
+      inputs:
+        id:
+          title: Decision ID
+          type: string
+          required: true
+          description: The decision ID, like D-007.
+    - key: mcp-check-conflicts
+      name: Check plan against decisions
+      function: mcp-check
+      actionVerb: GET
+      description: Find recorded team decisions that a Jira issue or a written plan may contradict, and contradictions between active decisions. Judge each candidate as aligned, contradicts or unrelated; never assume a conflict away.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: false
+          description: The Jira issue to check, like PAY-42.
+        text:
+          title: Plan text
+          type: string
+          required: false
+          description: The plan or change to check, in plain words, when there is no Jira issue.
+    - key: mcp-propose-decisions
+      name: Propose team decisions
+      function: mcp-propose
+      actionVerb: CREATE
+      description: Propose team decisions for the ledger. Saved as pending; a person approves them in Jira. Call only after the user confirmed the decisions and the Jira project. Already recorded ones are skipped.
+      inputs:
+        decisionsJson:
+          title: Decisions (JSON)
+          type: string
+          required: true
+          description: 'A JSON array of decisions, each with title, statement, rationale, tags (array of strings), excerpt (verbatim quote of the source) and projectKey.'
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: The Jira project for all decisions, if not given per decision.
+  function:
+    - key: app-resolver
+      handler: index.handler
+    - key: guardrail-status
+      handler: index.guardrailStatus
+    - key: issue-changed
+      handler: index.issueChanged
+    - key: action-search
+      handler: index.searchDecisionsAction
+    - key: action-get
+      handler: index.getDecisionAction
+    - key: action-check
+      handler: index.checkConflictsAction
+    - key: action-page
+      handler: index.getPageContentAction
+    - key: action-propose
+      handler: index.proposeDecisionsAction
+    - key: mcp-search
+      handler: index.mcpSearchDecisions
+    - key: mcp-get
+      handler: index.mcpGetDecision
+    - key: mcp-check
+      handler: index.mcpCheckConflicts
+    - key: mcp-propose
+      handler: index.mcpProposeDecisions
+resources:
+  - key: ledger
+    path: src/frontend/ledger.tsx
+  - key: guardrail
+    path: src/frontend/guardrail.tsx
+  - key: issue-action
+    path: src/frontend/issueAction.tsx
+  - key: admin
+    path: src/frontend/admin.tsx
+  - key: agent-prompts
+    path: prompts
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - read:jira-user
+    - read:permission:jira
+    - read:page:confluence
+    - read:confluence-content.permission
+    - read:graph:user:atlassian
+    - read:graph:page:confluence
+    - read:app-data:jira
+    - write:app-data:jira
+app:
+  rovo:
+    tag: decmem
+    description: Team decision ledger. Search past decisions, check plans for conflicts, propose decisions
+    keywords:
+      - decisions
+      - conflicts
+      - ledger
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/c068a6f1-aeb5-4eb3-8b06-a0cc813a3b40
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  storage:
+    entities:
+      - name: decision
+        attributes:
+          status:
+            type: string
+          projectKey:
+            type: string
+          owner:
+            type: string
+          updatedAt:
+            type: integer
+          doc:
+            type: any
+        indexes:
+          - name: by-status
+            partition:
+              - status
+            range:
+              - updatedAt
+          - name: by-project-status
+            partition:
+              - projectKey
+              - status
+            range:
+              - updatedAt
+          - name: by-owner-status
+            partition:
+              - owner
+              - status
+            range:
+              - updatedAt
+      - name: audit
+        attributes:
+          at:
+            type: integer
+          channel:
+            type: string
+          allowed:
+            type: boolean
+          doc:
+            type: any
+        indexes:
+          - name: by-time
+            range:
+              - at
+          - name: by-channel
+            partition:
+              - channel
+            range:
+              - at
+      - name: counter
+        attributes:
+          value:
+            type: integer
+        indexes:
+          - value
