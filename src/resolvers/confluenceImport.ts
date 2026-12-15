@@ -4,26 +4,29 @@
  */
 import type Resolver from '@forge/resolver';
 import { accessLayerForRequest } from '../access';
-import { parsePageId } from '../domain/confluenceImport';
+import { parsePageLink, type PageRef } from '../domain/confluenceImport';
 import { ValidationError } from '../domain/decision';
 import { fetchPageForImport } from '../integrations/confluence';
 import { handle } from './common';
 
-function pageIdFrom(link: unknown): string {
-  const id = parsePageId(String(link ?? ''));
-  if (!id) {
-    throw new ValidationError(
-      'Paste the full page link (it contains /pages/<number>/). Short links like /wiki/x/… are not supported.',
-    );
+function pageRefFrom(link: unknown): PageRef {
+  const ref = parsePageLink(String(link ?? ''));
+  if (!ref) {
+    throw new ValidationError('Paste a Confluence page link (…/pages/<number>/… or a short link …/wiki/x/…).');
   }
-  return id;
+  return ref;
+}
+
+function readPage(link: string) {
+  const ref = pageRefFrom(link);
+  return fetchPageForImport(ref.pageId, link, ref.tinyCode);
 }
 
 export function defineConfluenceImport(resolver: Resolver) {
   resolver.define(
     'importPreview',
     handle(async (p: { link: string }, caller) => {
-      const page = await fetchPageForImport(pageIdFrom(p.link), p.link);
+      const page = await readPage(p.link);
       const candidates = await accessLayerForRequest().planPageImport(caller, page.id, page.items);
       return { page: { id: page.id, title: page.title, url: page.url, createdAt: page.createdAt }, candidates };
     }),
@@ -35,7 +38,7 @@ export function defineConfluenceImport(resolver: Resolver) {
       p: { link: string; localIds: string[]; projectKey: string; tags?: string; tagsByLocalId?: Record<string, string> },
       caller,
     ) => {
-      const page = await fetchPageForImport(pageIdFrom(p.link), p.link);
+      const page = await readPage(p.link);
       const wanted = new Set(Array.isArray(p.localIds) ? p.localIds.map(String) : []);
       const items = page.items.filter((i) => i.localId && wanted.has(i.localId));
       if (items.length === 0) throw new ValidationError('Choose at least one decision to import.');

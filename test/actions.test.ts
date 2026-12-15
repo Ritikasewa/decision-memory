@@ -3,6 +3,7 @@ import * as actions from '../src/actions/handlers';
 import type { ActionEnv } from '../src/actions/handlers';
 import { createAccessLayer } from '../src/access/accessLayer';
 import { buildDecision } from '../src/domain/decision';
+import { CONFLUENCE_NOT_CONNECTED, ConfluenceNotConnectedError } from '../src/domain/confluenceImport';
 import { parseInboxEntry, replayProposal, shard, snapshotDecisions, unshard } from '../src/domain/bridge';
 import type { Caller, Decision } from '../src/domain/types';
 import { makePorts, mcpNoUser, priya, rovoForRavi } from './fakes';
@@ -145,6 +146,16 @@ describe('Rovo actions', () => {
   it('get-page-content falls back to the viewed page', async () => {
     const res = await actions.getPageContent(actionEnv(rovoForRavi, { pageId: '262362' }), {});
     expect(res).toMatchObject({ pageId: '262362', title: 'Architecture meeting – March 4' });
+  });
+
+  it('get-page-content passes on "Confluence not connected" unchanged (not "page doesn\'t exist")', async () => {
+    const notConnected: ActionEnv = {
+      ...actionEnv(rovoForRavi, { pageId: '262362' }),
+      readPage: async () => {
+        throw new ConfluenceNotConnectedError();
+      },
+    };
+    await expect(actions.getPageContent(notConnected, {})).rejects.toThrow(CONFLUENCE_NOT_CONNECTED);
   });
 });
 

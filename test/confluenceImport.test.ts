@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { pageUrl, parsePageId, planImport, titleFromText } from '../src/domain/confluenceImport';
+import {
+  classifyPageFailure,
+  CONFLUENCE_NOT_CONNECTED,
+  ConfluenceNotConnectedError,
+  decodeTinyCode,
+  encodeTinyCode,
+  pageUrl,
+  parsePageId,
+  parsePageLink,
+  planImport,
+  tinyLinkMatches,
+  titleFromText,
+} from '../src/domain/confluenceImport';
+import { ValidationError } from '../src/domain/decision';
 import { buildDecision } from '../src/domain/decision';
 
 describe('parsePageId', () => {
@@ -10,8 +23,7 @@ describe('parsePageId', () => {
     expect(parsePageId('https://x.atlassian.net/wiki/pages/viewpage.action?pageId=987')).toBe('987');
     expect(parsePageId(' 42 ')).toBe('42');
   });
-  it('refuses short links and junk', () => {
-    expect(parsePageId('https://x.atlassian.net/wiki/x/AbCd')).toBeNull();
+  it('refuses junk', () => {
     expect(parsePageId('hello')).toBeNull();
   });
 });
@@ -62,5 +74,62 @@ describe('pageUrl', () => {
       'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=262362',
     );
     expect(pageUrl(undefined, '1', 'https://evil.example.com/wiki/pages/1')).toBeNull();
+  });
+});
+
+describe('short links (/wiki/x/<code>)', () => {
+  it('decodes the code to the page ID', () => {
+    expect(decodeTinyCode('dwAB')).toBe('65655');
+    expect(parsePageLink('https://x.atlassian.net/wiki/x/dwAB')).toEqual({ pageId: '65655', tinyCode: 'dwAB' });
+    expect(parsePageLink('https://x.atlassian.net/wiki/x/dwAB?atlOrigin=abc')).toEqual({ pageId: '65655', tinyCode: 'dwAB' });
+  });
+
+  it('round-trips small and large page IDs, including - and _ characters', () => {
+    for (const id of ['1', '255', '65655', '98765', '1234567', '4294967296', '98304212345', '9007199254740993']) {
+      const code = encodeTinyCode(id);
+      expect(code).toMatch(/^[A-Za-z0-9_-]+$/);
+      expect(decodeTinyCode(code)).toBe(id);
+    }
+  });
+
+  it('refuses bad codes', () => {
+    expect(decodeTinyCode('')).toBeNull();
+    expect(decodeTinyCode('AAAA')).toBeNull(); // page 0
+    expect(decodeTinyCode('abc!')).toBeNull();
+    expect(decodeTinyCode('AAAAAAAAAAAA')).toBeNull(); // too long
+    expect(parsePageLink('https://x.atlassian.net/wiki/x/')).toBeNull();
+  });
+
+  it("checks the page's own short link matches", () => {
+    expect(tinyLinkMatches('/x/dwAB', 'dwAB')).toBe(true);
+    expect(tinyLinkMatches('/wiki/x/dwAB', 'dwAB')).toBe(true);
+    expect(tinyLinkMatches('/x/dwABx', 'dwAB')).toBe(false);
+    expect(tinyLinkMatches('/x/DWAB', 'dwAB')).toBe(false);
+    expect(tinyLinkMatches(undefined, 'dwAB')).toBe(false);
+  });
+});
+
+describe('Confluence not connected', () => {
+  it('a refused probe means Confluence is not connected, never "page doesn\'t exist"', () => {
+    expect(classifyPageFailure(404, 'refused')).toBe('not-connected');
+    expect(classifyPageFailure(403, 'refused')).toBe('not-connected');
+    expect(classifyPageFailure(null, 'refused')).toBe('not-connected');
+  });
+
+  it('a working probe means the page is missing or hidden', () => {
+    expect(classifyPageFailure(404, 'ok')).toBe('not-found');
+    expect(classifyPageFailure(403, 'ok')).toBe('not-found');
+  });
+
+  it('anything else is an ordinary error, not a claim about the page', () => {
+    expect(classifyPageFailure(404, 'other')).toBe('error');
+    expect(classifyPageFailure(null, 'ok')).toBe('error');
+  });
+
+  it('the error carries the install instructions and is relayed like any validation error', () => {
+    const err = new ConfluenceNotConnectedError();
+    expect(err).toBeInstanceOf(ValidationError);
+    expect(err.message).toBe(CONFLUENCE_NOT_CONNECTED);
+    expect(err.message).toContain('tick Confluence and install');
   });
 });

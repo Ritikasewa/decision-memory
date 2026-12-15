@@ -128,7 +128,7 @@ export function ImportTab({ projects, onImported }: { projects: { key: string; n
             {busy && !preview ? 'Reading page…' : 'Find decisions'}
           </Button>
         </Inline>
-        <HelperMessage>We read the page as you, so you can only import pages you can open.</HelperMessage>
+        <HelperMessage>Full page links and short links (…/wiki/x/…) both work. We read the page as you, so you can only import pages you can open.</HelperMessage>
       </Stack>
       <ErrorBox error={error} />
 
