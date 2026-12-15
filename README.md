@@ -2,6 +2,97 @@
 
 **Your team never forgets what it decided, and gets a warning before it accidentally undoes it.**
 
+**Demo video:** https://youtu.be/c5s7J7FQy1E
+
+## Install
+
+**[Install Decision Memory on your site](https://developer.atlassian.com/console/install/c068a6f1-aeb5-4eb3-8b06-a0cc813a3b40?signature=AYABeP%2FtyBBfpA60rHyAAdjMPT4AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBClMAmkR2XTTixmaDNOhQgwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDKWp1L1pwUmNJWXE1wIBEIA7deh6jmwG1Bpnw%2FW0FoqN335yhaeojh74uyUfAEw%2BnhBx9oMAW66f7CUVNDNuy0Ojcy%2FQ2Rkqf%2FNEGj4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEOs%2FYNpIBoiH%2BWaOMnUn%2FpAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMXK4%2BN2I%2BybPba10fAgEQgDufvjbo0ooAvm0ubfLEAQ2gV%2FtWjqhfXyTk5T7idDcc555ab0K0fIs777jeEJgQRmRamu6LL0yhJTxewQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAcFzClltWnoX5ZsaYb%2FPiAMAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxtU3lnYDqd%2F0y8X94CARCAO7Df5DeZajecrPIhoaI3wETedIy6HX%2FTgdQZsYivLTvI7D6TWhTtUqprzPZP7Bq4%2Fn1GfQi0kuhLSYXRAgAAAAAMAAAQAAAAAAAAAAAAAAAAAI4KmOiSi%2BV5AtjSu%2BdQSrv%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLgm05PJAaJdfVQunIzbUZOTMxjiPO70Rt9f5seenPjFG9Asjyguxfto08uP9RkWCiPat%2FUG2rZ6gUZyRC4cHXxS%2Bc%3D&product=jira&product=confluence)**
+
+1. Open the link above and choose your site. **Tick BOTH Jira and Confluence** (Confluence is
+   under additional apps). Review the permissions and select **Install**. You must be an
+   **organization admin**, because apps that use Teamwork Graph scopes require it.
+2. After the install finishes, **refresh the page once**.
+3. Open the app from **Jira → Apps → Decision Memory**.
+
+Already installed without Confluence? Open the link again, choose the same site, tick Confluence
+and install. Your decisions stay where they are.
+
+### Requirements
+
+- An Atlassian Cloud site with **Jira** (required) and **Confluence** (for the import and the
+  meeting-notes demo).
+- **Rovo features** (the Decision Memory agent, *Ask Rovo to check*, extracting decisions from
+  Confluence) need **Rovo enabled on the site**. Rovo needs an organization with a business or
+  education email domain; it can't be turned on for an org whose domain is a public one such as
+  Gmail or Outlook. **Everything else works without Rovo**: the ledger, logging and approving
+  decisions, conflict checks, the issue guardrail, the Confluence import, the audit log and the MCP
+  server.
+
+## MCP setup
+
+Server URL:
+
+```
+https://mcp.atlassian.com/forge/c068a6f1-aeb5-4eb3-8b06-a0cc813a3b40
+```
+
+1. A site or org admin turns the tools on. They are off by default. In **Atlassian Administration
+   (admin.atlassian.com) → Apps → Sites → your site → Connected apps → Decision Memory**, open the
+   app details and turn on its **Tools**.
+2. Add the server to your client. For Claude Code:
+   ```bash
+   claude mcp add --transport http decision-memory https://mcp.atlassian.com/forge/c068a6f1-aeb5-4eb3-8b06-a0cc813a3b40
+   ```
+   Then run `/mcp` in Claude Code, select `decision-memory` and sign in. Approve access in the browser.
+3. Ask, for example: *"Does 'set up MongoDB for payments' conflict with our team decisions?"*
+
+The server exposes 4 tools: search decisions, get a decision, check a plan for conflicts, and
+propose decisions (saved as **pending**). The client acts as the signed-in user and sees only what
+that user may see. The same instructions are on the audit log page in the app.
+
+## Testing guide for judges
+
+About 10 minutes on an empty site. Steps 4 and 7 need Rovo; step 6 needs the MCP setup above.
+
+1. **Log a decision.** In **Jira → Apps → Decision Memory → Log a decision**, enter
+   *We use PostgreSQL, not MongoDB, for all payment services.*, choose a project and save. It
+   appears as **Active** in the ledger. (Or put it in a Confluence page with `/decision` and use
+   **Import from Confluence** with the page link.)
+2. **Guardrail.** In that project, create an issue *Set up MongoDB for the new payments service*.
+   Open it: the **Decisions** panel in the issue sidebar warns that it may go against the decision
+   and says why.
+3. **Conflict check when logging.** In **Log a decision**, start typing
+   *We use MongoDB for payment services.* The form shows *May contradict D-0xx*. Select
+   **Save as superseding D-0xx**: the new decision becomes active and the old one is marked
+   **superseded**, linked in both histories.
+4. **Rovo capture → pending → approve.** On a Confluence page with meeting notes, open Rovo, pick
+   the **Decision Memory** agent and ask *"Extract the decisions from this page"*. Confirm the
+   proposal. In Jira, the ledger's **Pending approval** tab shows it with a count. Open it and
+   **Approve** it: only a person can make it active.
+5. **Access layer with a second user.** Invite a second user who is **not** a Jira admin. As that
+   user, open a decision someone else owns: approve, reject, edit, supersede and withdraw are not
+   offered to them. They don't see decisions from projects they can't browse, and they can't open
+   the audit log.
+6. **MCP: reads work, deletes are refused.** In Claude Code (connected as above), ask *"What did we
+   decide about databases for payments?"*: you get the decision with its ID and source link. Then
+   ask it to *delete* (or approve) that decision: it can't. The server only offers search, get,
+   check and propose, and proposals are saved as pending.
+7. **AI audit log.** As a Jira admin, open **Jira → Settings (gear) → Apps → Decision Memory audit
+   log**. The **AI audit log** table lists every Rovo and MCP call from the steps above: who, which
+   tool, the channel, what was asked, and whether it was allowed or denied. Filter by channel or by
+   denied calls.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| **"Page doesn't exist"** (or "Confluence isn't connected") when importing from Confluence | The app was installed without Confluence. Open the install link again, choose the same site, **tick Confluence** and install. |
+| **The app is stuck loading** | Refresh the page. If it still spins, check that your network and DNS can reach `*.atlassian-dev.net`, where the app's pages are served from. Some company DNS filters and ad blockers block it. |
+
+---
+
+## What it does
+
 Decision Memory is an Atlassian Forge app for Jira (required) and Confluence (optional). It keeps a
 ledger of team decisions: what was decided, why, by whom, when and where. When someone opens a
 Jira issue that goes against one of them, it warns right there in the issue.
@@ -33,41 +124,6 @@ Atlassian MCP server, and Teamwork Graph (read-only).
 Lifecycle: **pending → active → superseded**. A decision can also be **rejected** (a pending one)
 or **withdrawn** (an active one recorded by mistake; owner or admin only, a reason is required).
 Every change is kept in the decision's history.
-
----
-
-## Install (judges)
-
-You need an Atlassian Cloud site with **Jira**. Confluence and Rovo are optional, but the full demo
-uses both. You must be an **organization admin**, because installing apps that use Teamwork Graph
-scopes requires it.
-
-1. Open the installation link from the Devpost submission.
-2. Choose your site and **Jira**, review the permissions, and select **Install**.
-3. To use the Confluence import and the Rovo agent in Confluence, also install it on **Confluence**
-   for the same site. Use the same link or *Admin → Connected apps*.
-4. In Jira, open **Apps → Decision Memory**.
-
-A quick tour on an empty site (about 5 minutes):
-
-1. In Confluence, create a page with a decision: type `/decision`, then write
-   *We use PostgreSQL, not MongoDB, for all payment services.*
-2. In Jira, go to **Apps → Decision Memory → Import from Confluence**, paste the page link, choose
-   a project, and import. The decision is now **Active**.
-3. Create an issue: *Set up MongoDB for the new payments service*. The **Decisions** panel in the
-   issue sidebar warns that it may go against the decision, and says why.
-4. Optional, with Rovo: in the panel select **Ask Rovo to check**. On the Confluence page, ask the
-   Decision Memory agent to *"Extract the decisions from this page"*.
-5. As a Jira admin, open **Settings → Apps → Decision Memory audit log** to see the AI calls.
-
-### Connect an MCP client (optional, Preview)
-
-1. An org admin turns the tools on: **admin.atlassian.com → Apps → Sites → your site → Connected
-   apps → Decision Memory → Tools**. They are off by default.
-2. Add the server to your client. For Claude Code:
-   `claude mcp add --transport http decision-memory https://mcp.atlassian.com/forge/c068a6f1-aeb5-4eb3-8b06-a0cc813a3b40`
-   Then run `/mcp` and approve access in the browser.
-3. Ask, for example: *"Does 'set up MongoDB for payments' conflict with our team decisions?"*
 
 ---
 
